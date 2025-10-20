@@ -1,0 +1,9 @@
+# Default initial positions for XMS3_R580_W4G3B1C's ros2_control fake system
+
+initial_positions:
+  XMS3_R580_W4G3B1C_joint_1: 0
+  XMS3_R580_W4G3B1C_joint_2: 0
+  XMS3_R580_W4G3B1C_joint_3: 0
+  XMS3_R580_W4G3B1C_joint_4: 0
+  XMS3_R580_W4G3B1C_joint_5: 0
+  XMS3_R580_W4G3B1C_joint_6: 0

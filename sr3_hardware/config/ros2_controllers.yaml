@@ -1,0 +1,31 @@
+# ROS2控制器配置
+controller_manager:
+  ros__parameters:
+    update_rate: 100  # Hz
+    
+    # 关节状态广播器
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    # SR3机械臂控制器
+    sr3_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+      joints:
+        - XMS3_R580_W4G3B1C_joint_1
+        - XMS3_R580_W4G3B1C_joint_2
+        - XMS3_R580_W4G3B1C_joint_3
+        - XMS3_R580_W4G3B1C_joint_4
+        - XMS3_R580_W4G3B1C_joint_5
+        - XMS3_R580_W4G3B1C_joint_6
+      state_interfaces:
+        - position
+        - velocity
+      command_interfaces:
+        - position
+      gains:
+        XMS3_R580_W4G3B1C_joint_1: {p: 100.0, d: 1.0, i: 1.0, i_clamp: 1.0}
+        XMS3_R580_W4G3B1C_joint_2: {p: 100.0, d: 1.0, i: 1.0, i_clamp: 1.0}
+        XMS3_R580_W4G3B1C_joint_3: {p: 100.0, d: 1.0, i: 1.0, i_clamp: 1.0}
+        XMS3_R580_W4G3B1C_joint_4: {p: 100.0, d: 1.0, i: 1.0, i_clamp: 1.0}
+        XMS3_R580_W4G3B1C_joint_5: {p: 100.0, d: 1.0, i: 1.0, i_clamp: 1.0}
+        XMS3_R580_W4G3B1C_joint_6: {p: 100.0, d: 1.0, i: 1.0, i_clamp: 1.0}

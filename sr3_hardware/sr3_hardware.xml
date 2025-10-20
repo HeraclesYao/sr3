@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<library path="sr3_hardware">
+  <class name="sr3_hardware/Sr3HardwareInterface" type="sr3_hardware::Sr3HardwareInterface" base_class_type="hardware_interface::SystemInterface">
+    <description>
+      SR3机械臂硬件接口插件
+    </description>
+  </class>
+</library>

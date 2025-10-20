@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="XMS3_R580_W4G3B1C">
+    <xacro:arg name="initial_positions_file" default="initial_positions.yaml" />
+
+    <!-- Import XMS3_R580_W4G3B1C urdf file -->
+    <xacro:include filename="$(find XMS3_R580_W4G3B1C_description)/urdf/XMS3_R580_W4G3B1C.urdf" />
+
+    <!-- Import control_xacro -->
+    <xacro:include filename="XMS3_R580_W4G3B1C.ros2_control.xacro" />
+
+
+    <xacro:XMS3_R580_W4G3B1C_ros2_control name="FakeSystem" initial_positions_file="$(arg initial_positions_file)"/>
+
+</robot>

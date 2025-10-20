@@ -1,0 +1,286 @@
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="XMS3_R580_W4G3B1C">
+  <!-- Constants for robot dimensions -->
+  <material name="black">
+    <color rgba="0.0 0.0 0.0 1.0"/>
+  </material>
+  <material name="blue">
+    <color rgba="0.0 0.0 0.8 1.0"/>
+  </material>
+  <material name="green">
+    <color rgba="0.0 0.8 0.0 1.0"/>
+  </material>
+  <material name="grey">
+    <color rgba="0.2 0.2 0.2 1.0"/>
+  </material>
+  <material name="orange">
+    <color rgba="1.0 0.423529411765 0.0392156862745 1.0"/>
+  </material>
+  <material name="brown">
+    <color rgba="0.870588235294 0.811764705882 0.764705882353 1.0"/>
+  </material>
+  <material name="red">
+    <color rgba="0.8 0.0 0.0 1.0"/>
+  </material>
+  <material name="white">
+    <color rgba="1.0 1.0 1.0 1.0"/>
+  </material>
+  <material name="Beige">
+    <color rgba="1.0 0.784 0.5765 1.0"/>
+  </material>
+  <!-- Used for fixing robot to Gazebo 'base_link' -->
+  <link name="world"/>
+  <joint name="fixed" type="fixed">
+    <parent link="world"/>
+    <child link="XMS3_R580_W4G3B1C_base"/>
+    <origin rpy="0.7854 0 0" xyz="0.0 0.0 0.0"/>
+  </joint>
+  <!--base-->
+  <link name="XMS3_R580_W4G3B1C_base">
+    <visual>
+      <geometry>
+        <mesh filename="package://XMS3_R580_W4G3B1C_description/meshes/XMS3_R580_W4G3B1C_base.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <origin rpy="0 0 0" xyz="0.0 0.0 0.0"/>
+      <material name="white"/>
+    </visual>
+    <inertial>
+      <mass value="2.52"/>
+      <inertia ixx="2.136933800" ixy="0.00011300" ixz="-0.00383400" iyy="2.093072500" iyz="-0.176307900" izz="0.418225800"/>
+      <origin rpy="0 0 0" xyz="0.00022 -0.008728 0.225433"/>
+    </inertial>
+    <collision>
+      <geometry>
+        <mesh filename="package://XMS3_R580_W4G3B1C_description/meshes/XMS3_R580_W4G3B1C_base.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <origin rpy="0 0 0" xyz="0.0 0.0 0.0"/>
+    </collision>
+  </link>
+  <joint name="XMS3_R580_W4G3B1C_joint_1" type="revolute">
+    <parent link="XMS3_R580_W4G3B1C_base"/>
+    <child link="XMS3_R580_W4G3B1C_link1"/>
+    <limit effort="66" lower="-3.0543" upper="3.0543" velocity="18.0"/>
+    <axis xyz="0 0 1"/>
+    <origin rpy="0 0 0" xyz="0.0 0.0 0.313"/>
+  </joint>
+  <transmission name="tran1">
+    <type>transmission_interface/SimpleTransmission</type>
+    <joint name="XMS3_R580_W4G3B1C_joint_7">
+      <hardwareInterface>EffortJointInterface</hardwareInterface>
+    </joint>
+    <actuator name="motor1">
+      <hardwareInterface>EffortJointInterface</hardwareInterface>
+      <mechanicalReduction>1</mechanicalReduction>
+    </actuator>
+  </transmission>
+  <!--link 1-->
+  <link name="XMS3_R580_W4G3B1C_link1">
+    <visual>
+      <geometry>
+        <mesh filename="package://XMS3_R580_W4G3B1C_description/meshes/XMS3_R580_W4G3B1C_link1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <origin rpy="0 0 0" xyz="0 0 0"/>
+      <material name="white"/>
+    </visual>
+    <inertial>
+      <mass value="2.52"/>
+      <inertia ixx="2.136933800" ixy="0.00011300" ixz="-0.00383400" iyy="2.093072500" iyz="-0.176307900" izz="0.418225800"/>
+      <origin rpy="0 0 0" xyz="0.00022 -0.008728 0.225433"/>
+    </inertial>
+    <collision>
+      <geometry>
+        <mesh filename="package://XMS3_R580_W4G3B1C_description/meshes/XMS3_R580_W4G3B1C_link1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <origin rpy="0 0 0" xyz="0 0 0"/>
+    </collision>
+  </link>
+  <joint name="XMS3_R580_W4G3B1C_joint_2" type="revolute">
+    <parent link="XMS3_R580_W4G3B1C_link1"/>
+    <child link="XMS3_R580_W4G3B1C_link2"/>
+    <limit effort="66" lower="-2.7053" upper="2.4435" velocity="18.0"/>
+    <axis xyz="0 1 0"/>
+    <origin rpy="0 0 0" xyz="0.0 0.0 0.0"/>
+  </joint>
+  <transmission name="tran2">
+    <type>transmission_interface/SimpleTransmission</type>
+    <joint name="xmate_joint_2">
+      <hardwareInterface>EffortJointInterface</hardwareInterface>
+    </joint>
+    <actuator name="motor2">
+      <hardwareInterface>EffortJointInterface</hardwareInterface>
+      <mechanicalReduction>1</mechanicalReduction>
+    </actuator>
+  </transmission>
+  <!--link 2-->
+  <link name="XMS3_R580_W4G3B1C_link2">
+    <visual>
+      <geometry>
+        <mesh filename="package://XMS3_R580_W4G3B1C_description/meshes/XMS3_R580_W4G3B1C_link2.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <origin rpy="0 0 0" xyz="0 0 0.0"/>
+      <material name="white"/>
+    </visual>
+    <inertial>
+      <mass value="3.268"/>
+      <inertia ixx="0.6329589800" ixy="0.052497400" ixz="0.906183600" iyy="6.353038300" iyz="-0.17148200" izz="0.911621900"/>
+      <origin rpy="0 0 0" xyz="0.019368 -0.068585 0.146373"/>
+    </inertial>
+    <collision>
+      <geometry>
+        <mesh filename="package://XMS3_R580_W4G3B1C_description/meshes/XMS3_R580_W4G3B1C_link2.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <origin rpy="0 0 0" xyz="0 0 0.0"/>
+    </collision>
+  </link>
+  <joint name="XMS3_R580_W4G3B1C_joint_3" type="revolute">
+    <parent link="XMS3_R580_W4G3B1C_link2"/>
+    <child link="XMS3_R580_W4G3B1C_link3"/>
+    <limit effort="66" lower="-3.0543" upper="2.3562" velocity="18.0"/>
+    <axis xyz="0 -1 0"/>
+    <origin rpy="0 0 0" xyz="0.05 0.0 0.29"/>
+  </joint>
+  <transmission name="tran3">
+    <type>transmission_interface/SimpleTransmission</type>
+    <joint name="xmate_joint_3">
+      <hardwareInterface>EffortJointInterface</hardwareInterface>
+    </joint>
+    <actuator name="motor3">
+      <hardwareInterface>EffortJointInterface</hardwareInterface>
+      <mechanicalReduction>1</mechanicalReduction>
+    </actuator>
+  </transmission>
+  <!--link 3-->
+  <link name="XMS3_R580_W4G3B1C_link3">
+    <visual>
+      <geometry>
+        <mesh filename="package://XMS3_R580_W4G3B1C_description/meshes/XMS3_R580_W4G3B1C_link3.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <origin rpy="0 0 0" xyz="0 0 0"/>
+      <material name="white"/>
+    </visual>
+    <inertial>
+      <mass value="1.662"/>
+      <inertia ixx="6.77408600" ixy="-0.57585400" ixz="1.77077400" iyy="7.18818700" iyz="-0.90209600" izz="3.51815600"/>
+      <origin rpy="0 0 0" xyz="0.024115 0.012803 0.039802"/>
+    </inertial>
+    <collision>
+      <geometry>
+        <mesh filename="package://XMS3_R580_W4G3B1C_description/meshes/XMS3_R580_W4G3B1C_link3.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <origin rpy="0 0 0" xyz="0 0 0"/>
+    </collision>
+  </link>
+  <joint name="XMS3_R580_W4G3B1C_joint_4" type="revolute">
+    <parent link="XMS3_R580_W4G3B1C_link3"/>
+    <child link="XMS3_R580_W4G3B1C_link4"/>
+    <limit effort="16" lower="-3.0543" upper="3.0543" velocity="18.0"/>
+    <axis xyz="0 0 1"/>
+    <origin rpy="0 0 0" xyz="-0.05 0.0 0.29"/>
+  </joint>
+  <transmission name="tran4">
+    <type>transmission_interface/SimpleTransmission</type>
+    <joint name="xmate_joint_4">
+      <hardwareInterface>EffortJointInterface</hardwareInterface>
+    </joint>
+    <actuator name="motor4">
+      <hardwareInterface>EffortJointInterface</hardwareInterface>
+      <mechanicalReduction>1</mechanicalReduction>
+    </actuator>
+  </transmission>
+  <!--link 4-->
+  <link name="XMS3_R580_W4G3B1C_link4">
+    <visual>
+      <geometry>
+        <mesh filename="package://XMS3_R580_W4G3B1C_description/meshes/XMS3_R580_W4G3B1C_link4.stl" scale=".001 0.001 0.001"/>
+      </geometry>
+      <origin rpy="0 0 0" xyz="0.0 0.0 0.0"/>
+      <material name="white"/>
+    </visual>
+    <inertial>
+      <mass value="1.882"/>
+      <inertia ixx="13.31985200" ixy="-0.00185000" ixz="0.00086700" iyy="12.51989200" iyz="-1.43894000" izz="2.78828100"/>
+      <origin rpy="0 0 0" xyz="-0.000025 -0.0010923 -0.071267"/>
+    </inertial>
+    <collision>
+      <geometry>
+        <mesh filename="package://XMS3_R580_W4G3B1C_description/meshes/XMS3_R580_W4G3B1C_link4.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <origin rpy="0 0 0" xyz="0.0 0.0 0.0"/>
+    </collision>
+  </link>
+  <joint name="XMS3_R580_W4G3B1C_joint_5" type="revolute">
+    <parent link="XMS3_R580_W4G3B1C_link4"/>
+    <child link="XMS3_R580_W4G3B1C_link5"/>
+    <limit effort="16" lower="-3.0543" upper="3.0543" velocity="18.0"/>
+    <axis xyz="0 -1 0"/>
+    <origin rpy="0 0 0" xyz="0.0 0.136 0.0"/>
+  </joint>
+  <transmission name="tran5">
+    <type>transmission_interface/SimpleTransmission</type>
+    <joint name="xmate_joint_5">
+      <hardwareInterface>EffortJointInterface</hardwareInterface>
+    </joint>
+    <actuator name="motor5">
+      <hardwareInterface>EffortJointInterface</hardwareInterface>
+      <mechanicalReduction>1</mechanicalReduction>
+    </actuator>
+  </transmission>
+  <!--link 5-->
+  <link name="XMS3_R580_W4G3B1C_link5">
+    <visual>
+      <geometry>
+        <mesh filename="package://XMS3_R580_W4G3B1C_description/meshes/XMS3_R580_W4G3B1C_link5.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <origin rpy="0 0 0" xyz="0 0 0"/>
+      <material name="white"/>
+    </visual>
+    <inertial>
+      <mass value="1.507"/>
+      <inertia ixx="5.03262500" ixy="-0.00607500" ixz="-0.00129300" iyy="2.61441800" iyz="-0.33164800" izz="3.94480300"/>
+      <origin rpy="0 0 0" xyz="0.003 0.029173 0.007019"/>
+    </inertial>
+    <collision>
+      <geometry>
+        <mesh filename="package://XMS3_R580_W4G3B1C_description/meshes/XMS3_R580_W4G3B1C_link5.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <origin rpy="0 0 0" xyz="0 0 0"/>
+    </collision>
+  </link>
+  <joint name="XMS3_R580_W4G3B1C_joint_6" type="revolute">
+    <parent link="XMS3_R580_W4G3B1C_link5"/>
+    <child link="XMS3_R580_W4G3B1C_link6"/>
+    <limit effort="16" lower="-3.0543" upper="3.0543" velocity="18.0"/>
+    <axis xyz="0 0 1"/>
+    <origin rpy="0.0 0.0 0" xyz="0.0 0.0 0.1035"/>
+  </joint>
+  <transmission name="tran6">
+    <type>transmission_interface/SimpleTransmission</type>
+    <joint name="xmate_joint_6">
+      <hardwareInterface>EffortJointInterface</hardwareInterface>
+    </joint>
+    <actuator name="motor6">
+      <hardwareInterface>EffortJointInterface</hardwareInterface>
+      <mechanicalReduction>1</mechanicalReduction>
+    </actuator>
+  </transmission>
+  <!--link 6-->
+  <link name="XMS3_R580_W4G3B1C_link6">
+    <visual>
+      <geometry>
+        <mesh filename="package://XMS3_R580_W4G3B1C_description/meshes/XMS3_R580_W4G3B1C_link6.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <origin rpy="0 0 0" xyz="0.0 0.0 0.0"/>
+      <material name="white"/>
+    </visual>
+    <inertial>
+      <mass value="0.634"/>
+      <inertia ixx="0.99701600" ixy="-0.00137600" ixz="0.00089700" iyy="1.00253000" iyz="0.00158100" izz="0.44794800"/>
+      <origin rpy="0 0 0" xyz="0.00073 0.00079 -0.044853"/>
+    </inertial>
+    <collision>
+      <geometry>
+        <mesh filename="package://XMS3-R580-W4G3B1C_description/meshes/XMS3-R580-W4G3B1C_link6.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <origin rpy="0 0 0" xyz="0.0 0.0 0.0"/>
+    </collision>
+  </link>
+</robot>

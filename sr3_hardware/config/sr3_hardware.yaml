@@ -1,0 +1,24 @@
+# SR3硬件接口配置
+hardware:
+  ros__parameters:
+    # 使用真实的硬件接口
+    plugin: "sr3_hardware/Sr3HardwareInterface"
+    
+    # 关节配置
+    joints:
+      - XMS3_R580_W4G3B1C_joint_1
+      - XMS3_R580_W4G3B1C_joint_2
+      - XMS3_R580_W4G3B1C_joint_3
+      - XMS3_R580_W4G3B1C_joint_4
+      - XMS3_R580_W4G3B1C_joint_5
+      - XMS3_R580_W4G3B1C_joint_6
+    
+    # 控制接口 - 确保与控制器配置匹配
+    command_interfaces:
+      - position
+    state_interfaces:
+      - position
+      - velocity
+    
+    # 更新频率
+    update_rate: 100  # Hz
