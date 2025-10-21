@@ -1,21 +1,29 @@
-# MoveIt使用此配置进行控制器管理
 
+controller_manager_name: controller_manager  # 固定值（ros2_control的控制器管理器节点名）
+# MoveIt uses this configuration for controller management
 moveit_controller_manager: moveit_simple_controller_manager/MoveItSimpleControllerManager
 
 moveit_simple_controller_manager:
   controller_names:
     - sr3_controller
 
-  sr3_controller:
-    type: FollowJointTrajectory
-    joints:
+  sr3_controller:  # ❶ 必须与ros2_control中激活的控制器名完全一致（日志中为sr3_controller）
+    action_ns: follow_joint_trajectory  # ❷ 固定Action命名空间（ros2_control的JointTrajectoryController默认输出此接口）
+    type: FollowJointTrajectory  # ❸ 固定类型（需与控制器的Action类型匹配，不可写为JointTrajectoryController）
+    default: true  # 设为默认控制器（MoveIt 2优先使用此控制器）
+    joints:  # ❹ 必须与ros2_control中控制器负责的关节、URDF关节名完全一致（大小写、前缀不能差）
       - XMS3_R580_W4G3B1C_joint_1
       - XMS3_R580_W4G3B1C_joint_2
       - XMS3_R580_W4G3B1C_joint_3
       - XMS3_R580_W4G3B1C_joint_4
       - XMS3_R580_W4G3B1C_joint_5
       - XMS3_R580_W4G3B1C_joint_6
-    # 使用桥接节点的action server
-    # action_ns: sr3_controller
-    action_name: follow_joint_trajectory
-    default: true
+
+# MoveIt uses this configuration for controller management
+trajectory_execution:
+  allowed_execution_duration_scaling: 1.2
+  allowed_goal_duration_margin: 0.5
+  allowed_start_tolerance: 0.01
+  execution_duration_monitoring: true
+
+

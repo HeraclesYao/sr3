@@ -16,9 +16,12 @@ hardware:
     # 控制接口 - 确保与控制器配置匹配
     command_interfaces:
       - position
+      - velocity
+    
     state_interfaces:
       - position
       - velocity
+      - effort
     
     # 更新频率
     update_rate: 100  # Hz

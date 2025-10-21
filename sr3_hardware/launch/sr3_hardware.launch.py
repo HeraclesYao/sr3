@@ -66,12 +66,6 @@ def generate_launch_description():
         output='screen'
     )
     
-    sr3_bridge_node = Node(
-        package='sr3_bridge',
-        executable='sr3_bridge.py',
-        name='sr3_bridge',
-        output='screen'
-    )
     
     # 延迟启动控制器，确保控制器管理器已经启动
     delayed_joint_state_broadcaster = TimerAction(
@@ -94,5 +88,5 @@ def generate_launch_description():
         controller_manager_node,
         delayed_joint_state_broadcaster,
         delayed_sr3_controller,
-        sr3_bridge_node,
+        
     ])

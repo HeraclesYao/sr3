@@ -14,7 +14,7 @@ find_package(pluginlib REQUIRED)
 find_package(sensor_msgs REQUIRED)
 
 # 创建硬件接口库
-add_library(sr3_hardware
+add_library(sr3_hardware SHARED
   src/sr3_hardware_interface.cpp
 )
 
