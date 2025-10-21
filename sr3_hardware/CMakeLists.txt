@@ -13,6 +13,14 @@ find_package(controller_manager REQUIRED)
 find_package(pluginlib REQUIRED)
 find_package(sensor_msgs REQUIRED)
 
+# 添加机械臂接口相关的依赖包
+find_package(mercury_interface REQUIRED)
+find_package(amit_interface REQUIRED)
+
+# 查找jsoncpp库
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(JSONCPP jsoncpp)
+
 # 创建硬件接口库
 add_library(sr3_hardware SHARED
   src/sr3_hardware_interface.cpp
@@ -23,6 +31,12 @@ target_include_directories(sr3_hardware PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
 
+# 添加jsoncpp包含目录
+if(JSONCPP_FOUND)
+  target_include_directories(sr3_hardware PUBLIC ${JSONCPP_INCLUDE_DIRS})
+  target_link_libraries(sr3_hardware ${JSONCPP_LIBRARIES})
+endif()
+
 ament_target_dependencies(sr3_hardware
   rclcpp
   rclcpp_lifecycle
@@ -30,6 +44,8 @@ ament_target_dependencies(sr3_hardware
   controller_manager
   pluginlib
   sensor_msgs
+  mercury_interface
+  amit_interface
 )
 
 # 注册插件

@@ -80,3 +80,8 @@ yamllint sr3_hardware/config/sr3_hardware.yaml
 # 2. 验证插件注册
 ros2 component types | grep sr3_hardware
 ```
+
+## 启动
+```bash
+ros2 launch sr3_moveit_config demo.launch.py
+```

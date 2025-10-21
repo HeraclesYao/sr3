@@ -12,6 +12,12 @@
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_lifecycle/state.hpp"
 
+// 添加机械臂接口相关的头文件
+#include "mercury_interface/msg/robot_data.hpp"
+#include "mercury_interface/msg/robot_state.hpp"
+#include "mercury_interface/msg/robot_task_state.hpp"
+#include "amit_interface/srv/ctrl_srv.hpp"
+
 // 添加插件库导出宏
 #include "pluginlib/class_list_macros.hpp"
 
@@ -44,6 +50,15 @@ namespace sr3_hardware
         const rclcpp::Time &time, const rclcpp::Duration &period) override;
 
   private:
+    // 机械臂状态回调函数
+    void state_callback(const mercury_interface::msg::RobotData::SharedPtr msg);
+    
+    // 发送控制命令到机械臂
+    void send_control_command(const std::vector<double>& target_positions);
+    
+    // 初始化机械臂接口
+    bool init_mechanical_arm_interface();
+
     // 硬件接口数据
     std::vector<double> hw_pos_commands_;
     std::vector<double> hw_vel_commands_;
@@ -52,6 +67,22 @@ namespace sr3_hardware
     std::vector<double> hw_velocities_;
     std::vector<double> hw_efforts_;
     std::vector<std::string> joint_names_;
+
+    // 机械臂接口相关成员变量
+    rclcpp::Node::SharedPtr ros_node_;
+    rclcpp::Publisher<mercury_interface::msg::RobotData>::SharedPtr state_publisher_;
+    rclcpp::Subscription<mercury_interface::msg::RobotData>::SharedPtr state_subscription_;
+    rclcpp::Client<amit_interface::srv::CtrlSrv>::SharedPtr ctrl_client_;
+    
+    // 机械臂连接状态
+    bool mechanical_arm_connected_;
+    rclcpp::Time last_state_update_time_;
+    
+    // 互斥锁保护共享数据
+    std::mutex state_mutex_;
+    
+    // 状态更新计数器
+    int state_update_count_;
   };
 
 } // namespace sr3_hardware

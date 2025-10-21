@@ -5,6 +5,7 @@
 #include <limits>
 #include <memory>
 #include <vector>
+#include <json/json.h>
 
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
 #include "rclcpp/rclcpp.hpp"
@@ -32,6 +33,10 @@ namespace sr3_hardware
       joint_names_.push_back(joint.name);
     }
 
+    // 初始化机械臂接口相关变量
+    mechanical_arm_connected_ = false;
+    state_update_count_ = 0;
+    
     RCLCPP_INFO(rclcpp::get_logger("sr3_hardware"), "Hardware interface initialized with %zu joints", joint_names_.size());
 
     return hardware_interface::CallbackReturn::SUCCESS;
@@ -50,9 +55,155 @@ namespace sr3_hardware
       hw_efforts_[i] = 0.0;
     }
 
+    // 初始化机械臂接口
+    if (!init_mechanical_arm_interface())
+    {
+      RCLCPP_WARN(rclcpp::get_logger("sr3_hardware"), "Failed to initialize mechanical arm interface, running in simulation mode");
+    }
+
     RCLCPP_INFO(rclcpp::get_logger("sr3_hardware"), "Hardware interface configured successfully");
 
     return hardware_interface::CallbackReturn::SUCCESS;
+  }
+
+  bool Sr3HardwareInterface::init_mechanical_arm_interface()
+  {
+    try
+    {
+      // 创建ROS节点
+      ros_node_ = std::make_shared<rclcpp::Node>("sr3_hardware_node");
+      
+      // 创建机械臂控制客户端
+      ctrl_client_ = ros_node_->create_client<amit_interface::srv::CtrlSrv>("/MU/RA/CTRL");
+      
+      // 等待服务可用
+      if (!ctrl_client_->wait_for_service(std::chrono::seconds(5)))
+      {
+        RCLCPP_WARN(ros_node_->get_logger(), "CtrlSrv service not available, mechanical arm interface disabled");
+        return false;
+      }
+      
+      // 创建机械臂状态订阅器
+      auto qos = rclcpp::QoS(10);
+      state_subscription_ = ros_node_->create_subscription<mercury_interface::msg::RobotData>(
+          "/MU/RA/STATE", qos,
+          std::bind(&Sr3HardwareInterface::state_callback, this, std::placeholders::_1));
+      
+      // 创建状态发布器（如果需要发布状态）
+      state_publisher_ = ros_node_->create_publisher<mercury_interface::msg::RobotData>("/MU/RA/STATE", qos);
+      
+      mechanical_arm_connected_ = true;
+      last_state_update_time_ = ros_node_->now();
+      
+      RCLCPP_INFO(ros_node_->get_logger(), "Mechanical arm interface initialized successfully");
+      return true;
+    }
+    catch (const std::exception& e)
+    {
+      RCLCPP_ERROR(rclcpp::get_logger("sr3_hardware"), "Failed to initialize mechanical arm interface: %s", e.what());
+      return false;
+    }
+  }
+
+  void Sr3HardwareInterface::state_callback(const mercury_interface::msg::RobotData::SharedPtr msg)
+  {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    
+    try
+    {
+      if (mechanical_arm_connected_)
+      {
+        // 根据参考代码，RobotData消息包含jointangle字段
+        if (msg->jointangle.size() >= 6)
+        {
+          // 更新当前关节状态（取前6个关节）
+          for (auto i = 0u; i < 6 && i < hw_positions_.size(); i++)
+          {
+            hw_positions_[i] = static_cast<double>(msg->jointangle[i]);
+          }
+          
+          // 更新时间戳
+          last_state_update_time_ = ros_node_->now();
+          
+          // 记录调试信息（只记录前几次，避免日志过多）
+          if (state_update_count_ < 5)
+          {
+            RCLCPP_INFO(ros_node_->get_logger(), "Updated joint states from mechanical arm");
+            state_update_count_++;
+          }
+          else if (state_update_count_ == 5)
+          {
+            RCLCPP_INFO(ros_node_->get_logger(), "Joint state updates are working correctly. Reducing log frequency.");
+            state_update_count_++;
+          }
+        }
+        else
+        {
+          RCLCPP_WARN(ros_node_->get_logger(), "jointangle field has insufficient length: %zu (expected at least 6)", msg->jointangle.size());
+        }
+      }
+    }
+    catch (const std::exception& e)
+    {
+      RCLCPP_ERROR(ros_node_->get_logger(), "State callback error: %s", e.what());
+    }
+  }
+
+  void Sr3HardwareInterface::send_control_command(const std::vector<double>& target_positions)
+  {
+    if (!mechanical_arm_connected_)
+    {
+      // 模拟模式：直接更新关节状态
+      for (auto i = 0u; i < target_positions.size() && i < hw_positions_.size(); i++)
+      {
+        hw_positions_[i] = target_positions[i];
+      }
+      RCLCPP_DEBUG(ros_node_->get_logger(), "Sent control command (simulation)");
+      return;
+    }
+
+    try
+    {
+      // 使用真实的机械臂接口
+      auto request = std::make_shared<amit_interface::srv::CtrlSrv::Request>();
+      
+      // 构建控制消息JSON
+      Json::Value control_msg;
+      control_msg["Cmd"] = 2;  // 位置控制模式
+      
+      Json::Value joint_position(Json::arrayValue);
+      for (const auto& pos : target_positions)
+      {
+        joint_position.append(static_cast<float>(pos));
+      }
+      control_msg["jointPosition"] = joint_position;
+      
+      Json::Value speed(Json::arrayValue);
+      for (auto i = 0u; i < target_positions.size(); i++)
+      {
+        speed.append(0.15f);  // 速度参数
+      }
+      control_msg["speed"] = speed;
+      
+      Json::Value acc(Json::arrayValue);
+      for (auto i = 0u; i < target_positions.size(); i++)
+      {
+        acc.append(0.0f);  // 加速度参数
+      }
+      control_msg["acc"] = acc;
+      
+      Json::StreamWriterBuilder writer;
+      request->req = Json::writeString(writer, control_msg);
+      
+      // 发送控制命令（异步调用）
+      auto future = ctrl_client_->async_send_request(request);
+      
+      RCLCPP_DEBUG(ros_node_->get_logger(), "Sent control command to mechanical arm");
+    }
+    catch (const std::exception& e)
+    {
+      RCLCPP_ERROR(ros_node_->get_logger(), "Control command error: %s", e.what());
+    }
   }
 
   std::vector<hardware_interface::StateInterface>
@@ -128,13 +279,27 @@ namespace sr3_hardware
     static int read_count = 0;
     read_count++;
 
-    // 模拟读取机械臂状态（实际应该从硬件读取）
-    for (auto i = 0u; i < hw_positions_.size(); i++)
+    // 处理ROS事件（接收机械臂状态）
+    if (mechanical_arm_connected_ && ros_node_)
     {
-      // 这里应该从实际硬件读取数据
-      // 暂时使用模拟数据
-      hw_positions_[i] = hw_pos_commands_[i]; // 模拟位置
-      hw_velocities_[i] = 0.0;                // 模拟速度
+      rclcpp::spin_some(ros_node_);
+      
+      // 检查机械臂连接状态
+      auto current_time = ros_node_->now();
+      auto time_since_last_update = (current_time - last_state_update_time_).seconds();
+      if (time_since_last_update > 5.0)
+      {
+        RCLCPP_WARN(ros_node_->get_logger(), "No state update from mechanical arm for %.1f seconds", time_since_last_update);
+      }
+    }
+    else
+    {
+      // 模拟模式：使用命令作为当前位置
+      for (auto i = 0u; i < hw_positions_.size(); i++)
+      {
+        hw_positions_[i] = hw_pos_commands_[i];
+        hw_velocities_[i] = 0.0;
+      }
     }
 
     if (read_count % 100 == 0)
@@ -154,8 +319,8 @@ namespace sr3_hardware
     static int write_count = 0;
     write_count++;
 
-    // 模拟发送命令到机械臂（实际应该发送到硬件）
-    // 这里应该将hw_commands_发送到实际硬件
+    // 发送控制命令到机械臂
+    send_control_command(hw_pos_commands_);
 
     if (write_count % 100 == 0)
     {
@@ -163,7 +328,6 @@ namespace sr3_hardware
       for (size_t i = 0; i < hw_pos_commands_.size(); i++)
       {
         RCLCPP_DEBUG(rclcpp::get_logger("sr3_hardware"), "  Joint %zu: %f", i, hw_pos_commands_[i]);
-        RCLCPP_DEBUG(rclcpp::get_logger("sr3_hardware"), "  Joint %zu: %f", i, hw_vel_commands_[i]);
       }
     }
 

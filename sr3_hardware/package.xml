@@ -19,6 +19,13 @@
   <depend>sr3_moveit_config</depend>
   <depend>XMS3_R580_W4G3B1C_description</depend>
 
+  <!-- 添加机械臂接口相关的依赖包 -->
+  <depend>mercury_interface</depend>
+  <depend>amit_interface</depend>
+
+  <!-- 添加jsoncpp依赖 -->
+  <depend>jsoncpp</depend>
+
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>
 
