@@ -36,6 +36,9 @@ namespace sr3_hardware
     // 初始化机械臂接口相关变量
     mechanical_arm_connected_ = false;
     state_update_count_ = 0;
+    control_active_ = false;  // 初始时不发送控制命令
+    initial_position_set_ = false;  // 初始位置未设置
+    last_sent_commands_.resize(info_.joints.size(), std::numeric_limits<double>::quiet_NaN());
     
     RCLCPP_INFO(rclcpp::get_logger("sr3_hardware"), "Hardware interface initialized with %zu joints", joint_names_.size());
 
@@ -47,10 +50,10 @@ namespace sr3_hardware
   {
     RCLCPP_INFO(rclcpp::get_logger("sr3_hardware"), "Configuring hardware interface");
 
-    // 初始化关节状态数据
+    // 初始化关节状态数据 - 不设置为0，而是保持NaN，等待实际位置更新
     for (auto i = 0u; i < hw_positions_.size(); i++)
     {
-      hw_positions_[i] = 0.0;
+      hw_positions_[i] = std::numeric_limits<double>::quiet_NaN();  // 不初始化为0
       hw_velocities_[i] = 0.0;
       hw_efforts_[i] = 0.0;
     }
@@ -59,6 +62,10 @@ namespace sr3_hardware
     if (!init_mechanical_arm_interface())
     {
       RCLCPP_WARN(rclcpp::get_logger("sr3_hardware"), "Failed to initialize mechanical arm interface, running in simulation mode");
+    }
+    else
+    {
+      RCLCPP_INFO(rclcpp::get_logger("sr3_hardware"), "Mechanical arm interface connected successfully");
     }
 
     RCLCPP_INFO(rclcpp::get_logger("sr3_hardware"), "Hardware interface configured successfully");
@@ -77,6 +84,7 @@ namespace sr3_hardware
       ctrl_client_ = ros_node_->create_client<amit_interface::srv::CtrlSrv>("/MU/RA/CTRL");
       
       // 等待服务可用
+      RCLCPP_INFO(ros_node_->get_logger(), "Waiting for CtrlSrv service...");
       if (!ctrl_client_->wait_for_service(std::chrono::seconds(5)))
       {
         RCLCPP_WARN(ros_node_->get_logger(), "CtrlSrv service not available, mechanical arm interface disabled");
@@ -128,13 +136,23 @@ namespace sr3_hardware
           // 记录调试信息（只记录前几次，避免日志过多）
           if (state_update_count_ < 5)
           {
-            RCLCPP_INFO(ros_node_->get_logger(), "Updated joint states from mechanical arm");
+            RCLCPP_INFO(ros_node_->get_logger(), "Updated joint states from mechanical arm: [%.3f, %.3f, %.3f, %.3f, %.3f, %.3f]", 
+                       hw_positions_[0], hw_positions_[1], hw_positions_[2], 
+                       hw_positions_[3], hw_positions_[4], hw_positions_[5]);
             state_update_count_++;
           }
           else if (state_update_count_ == 5)
           {
             RCLCPP_INFO(ros_node_->get_logger(), "Joint state updates are working correctly. Reducing log frequency.");
             state_update_count_++;
+          }
+          
+          // 定期记录关节状态（每100次更新记录一次）
+          if (state_update_count_ % 100 == 0)
+          {
+            RCLCPP_DEBUG(ros_node_->get_logger(), "Current joint positions: [%.3f, %.3f, %.3f, %.3f, %.3f, %.3f]", 
+                        hw_positions_[0], hw_positions_[1], hw_positions_[2], 
+                        hw_positions_[3], hw_positions_[4], hw_positions_[5]);
           }
         }
         else
@@ -158,7 +176,9 @@ namespace sr3_hardware
       {
         hw_positions_[i] = target_positions[i];
       }
-      RCLCPP_DEBUG(ros_node_->get_logger(), "Sent control command (simulation)");
+      RCLCPP_INFO(ros_node_->get_logger(), "Sent control command (simulation): [%.3f, %.3f, %.3f, %.3f, %.3f, %.3f]", 
+                 target_positions[0]/M_PI*180.0, target_positions[1]/M_PI*180.0, target_positions[2]/M_PI*180.0,
+                 target_positions[3]/M_PI*180.0, target_positions[4]/M_PI*180.0, target_positions[5]/M_PI*180.0);
       return;
     }
 
@@ -174,7 +194,7 @@ namespace sr3_hardware
       Json::Value joint_position(Json::arrayValue);
       for (const auto& pos : target_positions)
       {
-        joint_position.append(static_cast<float>(pos));
+        joint_position.append(static_cast<float>(pos/M_PI*180.0));
       }
       control_msg["jointPosition"] = joint_position;
       
@@ -198,7 +218,32 @@ namespace sr3_hardware
       // 发送控制命令（异步调用）
       auto future = ctrl_client_->async_send_request(request);
       
-      RCLCPP_DEBUG(ros_node_->get_logger(), "Sent control command to mechanical arm");
+      // 记录详细的控制命令信息
+      RCLCPP_INFO(ros_node_->get_logger(), "Sent control command to mechanical arm: [%.3f, %.3f, %.3f, %.3f, %.3f, %.3f]", 
+                 target_positions[0]/M_PI*180.0, target_positions[1]/M_PI*180.0, target_positions[2]/M_PI*180.0,
+                 target_positions[3]/M_PI*180.0, target_positions[4]/M_PI*180.0, target_positions[5]/M_PI*180.0);
+                 
+      // 检查服务响应（非阻塞方式）
+      if (future.valid())
+      {
+        auto status = future.wait_for(std::chrono::milliseconds(100));
+        if (status == std::future_status::ready)
+        {
+          auto response = future.get();
+          if (response)
+          {
+            RCLCPP_INFO(ros_node_->get_logger(), "Control command response received: %s", response->res.c_str());
+          }
+          else
+          {
+            RCLCPP_WARN(ros_node_->get_logger(), "Control command response is null");
+          }
+        }
+        else
+        {
+          RCLCPP_DEBUG(ros_node_->get_logger(), "Control command response pending...");
+        }
+      }
     }
     catch (const std::exception& e)
     {
@@ -324,10 +369,10 @@ namespace sr3_hardware
 
     if (write_count % 100 == 0)
     {
-      RCLCPP_DEBUG(rclcpp::get_logger("sr3_hardware"), "Write cycle #%d - Commands: ", write_count);
+      RCLCPP_INFO(rclcpp::get_logger("sr3_hardware"), "Write cycle #%d - Commands: ", write_count);
       for (size_t i = 0; i < hw_pos_commands_.size(); i++)
       {
-        RCLCPP_DEBUG(rclcpp::get_logger("sr3_hardware"), "  Joint %zu: %f", i, hw_pos_commands_[i]);
+        RCLCPP_INFO(rclcpp::get_logger("sr3_hardware"), "  Joint %zu: %f", i, hw_pos_commands_[i]);
       }
     }
 

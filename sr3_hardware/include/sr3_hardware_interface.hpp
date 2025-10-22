@@ -59,6 +59,9 @@ namespace sr3_hardware
     // 初始化机械臂接口
     bool init_mechanical_arm_interface();
 
+    // 检查关节是否到达目标位置
+    bool joints_reached_target(const std::vector<double>& target_positions, double tolerance = 0.01);
+
     // 硬件接口数据
     std::vector<double> hw_pos_commands_;
     std::vector<double> hw_vel_commands_;
@@ -83,6 +86,11 @@ namespace sr3_hardware
     
     // 状态更新计数器
     int state_update_count_;
+    
+    // 新增：控制命令发送状态
+    bool control_active_;           // 是否正在发送控制命令
+    std::vector<double> last_sent_commands_;  // 上次发送的命令
+    bool initial_position_set_;     // 初始位置是否已设置
   };
 
 } // namespace sr3_hardware
