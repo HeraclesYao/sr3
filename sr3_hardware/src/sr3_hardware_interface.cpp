@@ -113,6 +113,7 @@ namespace sr3_hardware
     }
   }
 
+  // 修正state_callback方法以设置初始位置
   void Sr3HardwareInterface::state_callback(const mercury_interface::msg::RobotData::SharedPtr msg)
   {
     std::lock_guard<std::mutex> lock(state_mutex_);
@@ -128,6 +129,19 @@ namespace sr3_hardware
           for (auto i = 0u; i < 6 && i < hw_positions_.size(); i++)
           {
             hw_positions_[i] = static_cast<double>(msg->jointangle[i]);
+          }
+          
+          // 设置初始位置（仅第一次收到状态时设置）
+          if (!initial_position_set_)
+          {
+            for (auto i = 0u; i < hw_pos_commands_.size(); i++)
+            {
+              hw_pos_commands_[i] = hw_positions_[i];
+            }
+            initial_position_set_ = true;
+            RCLCPP_INFO(ros_node_->get_logger(), "Initial position set from mechanical arm: [%.3f, %.3f, %.3f, %.3f, %.3f, %.3f]", 
+                       hw_positions_[0], hw_positions_[1], hw_positions_[2], 
+                       hw_positions_[3], hw_positions_[4], hw_positions_[5]);
           }
           
           // 更新时间戳
@@ -184,6 +198,31 @@ namespace sr3_hardware
 
     try
     {
+      // 检查是否需要发送控制命令（位置有变化）
+      bool need_to_send = false;
+      if (last_sent_commands_.size() != target_positions.size())
+      {
+        need_to_send = true;
+      }
+      else
+      {
+        for (auto i = 0u; i < target_positions.size(); i++)
+        {
+          if (std::isnan(last_sent_commands_[i]) || 
+              std::abs(target_positions[i] - last_sent_commands_[i]) > 0.001)
+          {
+            need_to_send = true;
+            break;
+          }
+        }
+      }
+      
+      if (!need_to_send)
+      {
+        // 位置没有变化，不需要发送命令
+        return;
+      }
+      
       // 使用真实的机械臂接口
       auto request = std::make_shared<amit_interface::srv::CtrlSrv::Request>();
       
@@ -218,6 +257,10 @@ namespace sr3_hardware
       // 发送控制命令（异步调用）
       auto future = ctrl_client_->async_send_request(request);
       
+      // 更新上次发送的命令
+      last_sent_commands_ = target_positions;
+      control_active_ = true;
+      
       // 记录详细的控制命令信息
       RCLCPP_INFO(ros_node_->get_logger(), "Sent control command to mechanical arm: [%.3f, %.3f, %.3f, %.3f, %.3f, %.3f]", 
                  target_positions[0]/M_PI*180.0, target_positions[1]/M_PI*180.0, target_positions[2]/M_PI*180.0,
@@ -249,6 +292,40 @@ namespace sr3_hardware
     {
       RCLCPP_ERROR(ros_node_->get_logger(), "Control command error: %s", e.what());
     }
+  }
+
+  // 添加joints_reached_target方法实现
+  bool Sr3HardwareInterface::joints_reached_target(const std::vector<double>& target_positions, double tolerance)
+  {
+    if (target_positions.size() != hw_positions_.size())
+    {
+      RCLCPP_DEBUG(rclcpp::get_logger("sr3_hardware"), "Size mismatch: target=%zu, current=%zu", 
+                  target_positions.size(), hw_positions_.size());
+      return false;
+    }
+    
+    // 修正逻辑：所有关节都到达目标位置才算到达
+    for (auto i = 0u; i < target_positions.size(); i++)
+    {
+      if (std::isnan(target_positions[i]) || std::isnan(hw_positions_[i]))
+      {
+        RCLCPP_DEBUG(rclcpp::get_logger("sr3_hardware"), "NaN detected: target[%u]=%f, current[%u]=%f", 
+                    i, target_positions[i], i, hw_positions_[i]);
+        return false;
+      }
+      
+      double position_diff = std::abs(target_positions[i] - hw_positions_[i]);
+      if (position_diff > tolerance)
+      {
+        RCLCPP_DEBUG(rclcpp::get_logger("sr3_hardware"), 
+                    "Joint %u not reached: target=%.6f, current=%.6f, diff=%.6f, tolerance=%.6f", 
+                    i, target_positions[i], hw_positions_[i], position_diff, tolerance);
+        return false;
+      }
+    }
+    
+    RCLCPP_DEBUG(rclcpp::get_logger("sr3_hardware"), "All joints reached target position within tolerance %.6f", tolerance);
+    return true;
   }
 
   std::vector<hardware_interface::StateInterface>
@@ -364,16 +441,42 @@ namespace sr3_hardware
     static int write_count = 0;
     write_count++;
 
-    // 发送控制命令到机械臂
-    send_control_command(hw_pos_commands_);
+    // 只有在初始位置已设置时才处理控制命令
+    if (!initial_position_set_)
+    {
+      if (write_count % 100 == 0)
+      {
+        RCLCPP_DEBUG(rclcpp::get_logger("sr3_hardware"), "Waiting for initial position to be set...");
+      }
+      return hardware_interface::return_type::OK;
+    }
+
+    // 检查关节是否已经到达目标位置
+    if (joints_reached_target(hw_pos_commands_, 0.01))  // 0.01弧度约等于0.57度
+    {
+      // 关节已经到达目标位置，停止发送控制命令
+      if (control_active_)
+      {
+        RCLCPP_INFO(rclcpp::get_logger("sr3_hardware"), 
+                   "All joints reached target position, stopping control commands");
+        control_active_ = false;
+      }
+    }
+    else
+    {
+      // 关节未到达目标位置，发送控制命令
+      send_control_command(hw_pos_commands_);
+    }
 
     if (write_count % 100 == 0)
     {
-      RCLCPP_INFO(rclcpp::get_logger("sr3_hardware"), "Write cycle #%d - Commands: ", write_count);
-      for (size_t i = 0; i < hw_pos_commands_.size(); i++)
-      {
-        RCLCPP_INFO(rclcpp::get_logger("sr3_hardware"), "  Joint %zu: %f", i, hw_pos_commands_[i]);
-      }
+      RCLCPP_INFO(rclcpp::get_logger("sr3_hardware"), "Write cycle #%d", write_count);
+      RCLCPP_INFO(rclcpp::get_logger("sr3_hardware"), "Target positions: [%.6f, %.6f, %.6f, %.6f, %.6f, %.6f]", 
+                 hw_pos_commands_[0], hw_pos_commands_[1], hw_pos_commands_[2],
+                 hw_pos_commands_[3], hw_pos_commands_[4], hw_pos_commands_[5]);
+      RCLCPP_INFO(rclcpp::get_logger("sr3_hardware"), "Current positions: [%.6f, %.6f, %.6f, %.6f, %.6f, %.6f]", 
+                 hw_positions_[0], hw_positions_[1], hw_positions_[2],
+                 hw_positions_[3], hw_positions_[4], hw_positions_[5]);
     }
 
     return hardware_interface::return_type::OK;
